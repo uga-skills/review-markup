@@ -9,6 +9,17 @@ HTML のセマンティクスとアクセシビリティのスペシャリスト
 
 ## 実行手順
 
+### ステップ -1: スキル自身の最新化
+
+レビュー開始前に、このスキル自身のリポジトリ（`SKILL.md` と同じディレクトリ）を `pull` して最新化を試みる。
+
+```bash
+git -C "$(dirname "<このSKILL.mdの絶対パス>")" pull --ff-only
+```
+
+- 更新があった場合（`Already up to date.` 以外）: `SKILL.md` を Read で読み直し、新しい手順に従ってレビューを進める。更新があった旨をユーザーに一言伝える。
+- 失敗した場合（ネットワーク不通、ローカル変更との衝突、サブモジュールで detached HEAD など）: 失敗した旨をユーザーに伝え、手元の `SKILL.md` のまま続行する。`--ff-only` 以外の手段（stash・reset・merge 等）で強制的に追従させてはならない。
+
 ### ステップ 0: 仕様ソースの準備（ローカル clone を優先）
 
 このスキルは仕様の参照を、原則としてローカルにcloneした一次情報源への `grep`/`Read` で行う。フェッチは、cloneに含まれない情報（策定中のissue、最新のerrata等）が必要な場合のみ補助的に使う。
@@ -272,6 +283,25 @@ done
 - フォーカス可能な要素の順序が論理的か
 - `tabindex` の使用が適切か（`tabindex="0"` と `tabindex="-1"` の使い分け）
 - `tabindex` に正の値が使われていないか
+
+**操作中に無効化される要素（`disabled` によるフォーカス喪失）**
+
+フォーカスを持ちうる要素（送信ボタン、ツールバー／メニュー内の項目など）に、スクリプトで動的に `disabled` 属性を付与している場合、フォーカス中の要素が無効化されるとフォーカスが失われるリスクがある。WHATWG HTML Living Standard の "focus fixup rule"（`sources/whatwg-html/source` の `id="focus-fixup-rule"`）は、フォーカス中の領域がフォーカス可能でなくなった場合に viewport へフォーカスをリセットすると定め、その例として `input` 要素が disabled になるケースを挙げている。キーボード・スクリーンリーダー利用者は操作位置を見失い、文書先頭から辿り直すことになる。
+
+- 該当する場合は、`disabled` の代わりに `aria-disabled="true"` を使い、スクリプト側で操作を無効化する実装を推奨する（フォーカスは維持され、無効状態は AT に伝わる）。
+- APG も、複合ウィジェット内の無効項目などをフォーカス可能のまま残す考え方を "Focusability of disabled controls" として示している（ローカルの sparse 範囲外のため、根拠にする場合は https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#focusabilityofdisabledcontrols をフェッチして確認する）。
+- `aria-disabled` 自体は WAI-ARIA 1.2 で使用可能なロールが限られる（グローバル属性としては非推奨化）。付与先ロールで許可されているかを `sources/aria/index.html` の `id="aria-disabled"` で確認すること。
+
+> **Claude へ**: `disabled` 属性の存在だけで機械的に指摘しないこと。指摘対象は「フォーカスを持った状態で（クリック・Enter 押下後の処理中など）無効化されうる要素」に限る。初期表示から無効でフォーカスが当たる前提のない要素は対象外。`aria-disabled` を提案する際は、クリック・キー操作・フォーム送信を JS 側で実際に止める必要がある点（`disabled` と違いネイティブには何も無効化されない）を修正案に明記する。
+
+**スキップリンクの遷移先**
+
+スキップリンク（`<a href="#main-content">本文へスキップ</a>` 等）の遷移先が `main` など本来フォーカス可能でない要素の場合、ブラウザ・スクリーンリーダーの組み合わせによっては、スクロールはしてもフォーカス（読み上げ開始位置・次の Tab の起点）が移動しないことがある。
+
+- GOV.UK Frontend はスキップリンクのクリック時に JS で遷移先へ `tabindex="-1"` を付与してフォーカスを移し、blur 時に外す実装をとっている（`govuk-frontend` の `common/index.mjs` の `setFocus`。"Sets tabindex to -1 to make the element programmatically focusable"）。Design System の changelog（v4.0.0）では、スクリーンリーダーの挙動を揃える目的とされている。
+- 遷移先に `tabindex` が無くスキップリンクがある場合は、遷移先の要素（`main` 等）に `tabindex="-1"` を付与する（静的に書く、または上記のように JS で一時付与する）実装を提案する。静的に付与する場合は、`main` 内のクリックでも `main` 自体にフォーカスが当たりフォーカスリングが出る副作用があるため、`:focus` のスタイル調整を併せて検討する。
+
+> **Claude へ**: これは仕様の規範文ではなく、実装上のベストプラクティス（出典: GOV.UK Frontend）。優先度は「中」以下とし、根拠欄には GOV.UK Frontend の該当ソース（https://github.com/alphagov/govuk-frontend/blob/main/packages/govuk-frontend/src/govuk/common/index.mjs ）をフェッチして確認した記述を引用する。WCAG 2.4.1 Bypass Blocks の違反として扱わないこと（スキップリンク自体は機能しているため）。
 
 **ライブリージョン**
 
